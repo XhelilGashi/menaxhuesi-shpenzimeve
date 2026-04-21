@@ -1,0 +1,144 @@
+import { useState } from 'react';
+import { format } from 'date-fns';
+import { formatMonthYear } from '@/src/lib/dateUtils';
+import { Income } from '@/src/types';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import { Button } from '@/components/ui/button';
+import { Trash2 } from 'lucide-react';
+import { toast } from 'sonner';
+import { motion, AnimatePresence } from 'framer-motion';
+import { useIncomes } from '@/src/hooks/useIncomes';
+import { auth } from '@/src/lib/firebase';
+import { useLanguage } from '@/src/lib/i18n';
+
+interface IncomeListProps {
+  incomes: Income[];
+  selectedMonth: string;
+}
+
+const getValidDate = (dateVal: any): Date | null => {
+  if (!dateVal) return null;
+  if (typeof dateVal.toDate === 'function') return dateVal.toDate();
+  if (dateVal.seconds) return new Date(dateVal.seconds * 1000);
+  if (dateVal instanceof Date) return dateVal;
+  if (typeof dateVal === 'string' || typeof dateVal === 'number') return new Date(dateVal);
+  return null;
+};
+
+export function IncomeList({ incomes, selectedMonth }: IncomeListProps) {
+  const { deleteIncome } = useIncomes(auth.currentUser?.uid);
+  const { t, privacyMode } = useLanguage();
+
+  const filteredIncomes = incomes.filter((e) => e.month === selectedMonth);
+  
+  const total = filteredIncomes.reduce((acc, curr) => acc + curr.amount, 0);
+
+  const handleDelete = async (id: string) => {
+    try {
+      await deleteIncome(id);
+      toast.success(t('incomeDeleted'));
+    } catch (error) {
+      toast.error(t('errorDeletingIncome'));
+    }
+  };
+
+  return (
+    <Card className="w-full bg-white/[0.04] backdrop-blur-[12px] border border-white/10 rounded-[2rem] shadow-[0_10px_30px_rgba(0,0,0,0.3)] p-6 relative overflow-hidden before:absolute before:inset-x-0 before:top-0 before:h-px before:bg-gradient-to-r before:from-transparent before:via-white/20 before:to-transparent">
+      <CardHeader className="flex flex-row items-center justify-between space-y-0 px-0 pt-0 pb-8 border-b border-white/[0.06]">
+        <CardTitle className="text-xl font-bold text-white uppercase tracking-tight">
+          {t('incomesFor')} <span className="text-emerald-400">{formatMonthYear(selectedMonth)}</span>
+        </CardTitle>
+        <div className="text-2xl font-black text-emerald-400 drop-shadow-[0_0_10px_rgba(16,185,129,0.3)]">
+          {privacyMode ? '****' : `${total.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`}
+        </div>
+      </CardHeader>
+      <CardContent className="px-0 pb-0 pt-6">
+        <ScrollArea className="h-[calc(100vh-320px)] w-full rounded-2xl border border-white/[0.06] bg-white/[0.02] p-4">
+          <Table>
+            <TableHeader>
+              <TableRow className="border-[rgba(255,255,255,0.08)] hover:bg-transparent">
+                <TableHead className="text-[#CBD5E1]">{t('date')}</TableHead>
+                <TableHead className="text-[#CBD5E1]">{t('category')}</TableHead>
+                <TableHead className="text-right text-[#CBD5E1]">{t('amount')}</TableHead>
+                <TableHead className="text-right text-[#CBD5E1] w-[60px]">{t('actions')}</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              <AnimatePresence mode="popLayout">
+                {filteredIncomes.length === 0 ? (
+                  <motion.tr 
+                    initial={{ opacity: 0 }} 
+                    animate={{ opacity: 1 }} 
+                    exit={{ opacity: 0 }}
+                    className="border-none hover:bg-transparent"
+                  >
+                    <TableCell colSpan={4} className="text-center py-10 text-[#CBD5E1]">
+                      {t('noIncomes')}
+                    </TableCell>
+                  </motion.tr>
+                ) : (
+                  filteredIncomes.sort((a, b) => {
+                    const dateA = getValidDate(a.date)?.getTime() || 0;
+                    const dateB = getValidDate(b.date)?.getTime() || 0;
+                    return dateB - dateA;
+                  }).map((income) => {
+                    const parsedDate = getValidDate(income.date);
+                    return (
+                      <motion.tr 
+                        key={income.id}
+                        initial={{ opacity: 0, y: 10 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, x: -20 }}
+                        className="border-[rgba(255,255,255,0.08)] hover:bg-white/5 transition-colors group"
+                      >
+                        <TableCell className="font-medium text-white/80">
+                          {parsedDate ? format(parsedDate, 'dd/MM/yyyy') : t('noDate')}
+                        </TableCell>
+                        <TableCell className="text-white/70">
+                          <div className="flex flex-col gap-1">
+                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 w-fit">
+                              {t(income.category as any) || income.category}
+                            </span>
+                            {income.recurring && (
+                              <span className="text-[10px] text-emerald-500/60 font-medium uppercase tracking-tighter ml-1">
+                                {t('recurring') || 'Përsëritet'}
+                              </span>
+                            )}
+                          </div>
+                        </TableCell>
+                        <TableCell className="text-right font-bold text-emerald-400">
+                          {privacyMode ? '****' : `${income.amount.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <div className="flex justify-end gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => handleDelete(income.id)}
+                              className="h-8 w-8 text-red-400 hover:text-red-300 hover:bg-red-400/10 rounded-xl"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          </div>
+                        </TableCell>
+                      </motion.tr>
+                    );
+                  })
+                )}
+              </AnimatePresence>
+            </TableBody>
+          </Table>
+        </ScrollArea>
+      </CardContent>
+    </Card>
+  );
+}

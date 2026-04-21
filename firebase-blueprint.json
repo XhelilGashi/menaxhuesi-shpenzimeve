@@ -1,0 +1,40 @@
+{
+  "entities": {
+    "expense": {
+      "title": "Expense",
+      "description": "Një shpenzim i regjistruar nga përdoruesi.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "amount": { "type": "number" },
+        "category": { "type": "string" },
+        "description": { "type": "string" },
+        "date": { "type": "string", "format": "date-time" },
+        "month": { "type": "string", "description": "Muaji në formatin YYYY-MM" }
+      },
+      "required": ["userId", "amount", "date", "month"]
+    },
+    "userProfile": {
+      "title": "User Profile",
+      "description": "Profili i përdoruesit.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string" },
+        "displayName": { "type": "string" }
+      },
+      "required": ["uid", "email"]
+    }
+  },
+  "firestore": {
+    "/expenses/{expenseId}": {
+      "schema": "expense",
+      "description": "Koleksioni i shpenzimeve."
+    },
+    "/users/{userId}": {
+      "schema": "userProfile",
+      "description": "Koleksioni i profileve të përdoruesve."
+    }
+  }
+}
